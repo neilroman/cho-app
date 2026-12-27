@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com https://gist.githubusercontent.com">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Te invitan a jugar a TXO</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="Te invitan a jugar a TXO">
+<meta property="og:description" content="Toca para entrar en la mesa.">
+<meta property="og:image" content="https://neilroman.github.io/cho-app/tarjeta.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 12px; padding: 20px; box-sizing: border-box; text-align: center; font-family: system-ui, sans-serif; color: #fff4da; background: radial-gradient(circle at 50% 20%, #5a2c16, #1d0f08); }
+  h1 { margin: 0; font-size: 1.6rem; }
+  a { display: block; width: min(320px, 80vw); margin: 0 auto; padding: 14px; border-radius: 30px; font-weight: 800; text-decoration: none; color: #2b1a05; background: linear-gradient(#fbdc86, #e8b23a); }
+  a.plain { color: #f4d27a; background: none; border: 2px solid #e8b23a; }
+  a[hidden] { display: none; }
+  strong { letter-spacing: .15em; }
+</style>
+</head>
+<body>
+<h1>Te invitan a jugar a TXO</h1>
+<p id="key"></p>
+<a id="inApp" hidden>Abrir en la app</a>
+<a id="inWeb" hidden>Jugar en el navegador</a>
+<a class="plain" href="https://github.com/neilroman/cho-app/releases/latest/download/cho.apk">Descargar la app Android</a>
+<p id="note" role="status">Buscando la mesa…</p>
+<script>
+'use strict';
+const GIST = '489487270a33ff55dcc15c0dea222dc4';
+const FILE = 'cho-servidor.json';
+const TUNNEL = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com$/;
+const code = (new URLSearchParams(location.search).get('c') || '').toUpperCase();
+const byId = (id) => document.getElementById(id);
+const note = (text) => { byId('note').textContent = text; };
+
+async function read(address, pick) {
+  try {
+    const response = await fetch(address, { cache: 'no-store' });
+    return response.ok ? await pick(response) : null;
+  } catch {
+    return null;
+  }
+}
+
+// The address of the server changes: the gist says the one of today.
+async function serverAddress() {
+  const data = await read(`https://api.github.com/gists/${GIST}`, async (r) => JSON.parse((await r.json()).files[FILE].content))
+    || await read(`https://gist.githubusercontent.com/neilroman/${GIST}/raw/${FILE}?t=${Date.now()}`, (r) => r.json());
+  return data && TUNNEL.test(data.url) ? data.url : null;
+}
+
+if (!/^[A-Z0-9]{6}$/.test(code)) {
+  note('Este enlace no es de una mesa.');
+} else {
+  byId('key').innerHTML = 'Clave: <strong></strong>';
+  byId('key').querySelector('strong').textContent = code;
+  if (/Android/i.test(navigator.userAgent)) {
+    byId('inApp').href = `intent://sala?c=${code}#Intent;scheme=txo;package=com.cho.cartacorrida;end`;
+    byId('inApp').hidden = false;
+  }
+  serverAddress().then((url) => {
+    if (!url) return note('El servidor está apagado. Pide que lo enciendan y vuelve a tocar el enlace.');
+    byId('inWeb').href = `${url}/?code=${code}`;
+    byId('inWeb').hidden = false;
+    return note('');
+  });
+}
+</script>
+</body>
+</html>
