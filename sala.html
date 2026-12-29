@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com https://gist.githubusercontent.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com https://gist.githubusercontent.com https://*.trycloudflare.com https://*.ts.net">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Te invitan a jugar a TXO</title>
 <meta property="og:type" content="website">
@@ -31,6 +31,7 @@
 const GIST = '489487270a33ff55dcc15c0dea222dc4';
 const FILE = 'cho-servidor.json';
 const TUNNEL = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com$/;
+const FIXED = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.ts\.net$/;
 const code = (new URLSearchParams(location.search).get('c') || '').toUpperCase();
 const byId = (id) => document.getElementById(id);
 const note = (text) => { byId('note').textContent = text; };
@@ -48,7 +49,11 @@ async function read(address, pick) {
 async function serverAddress() {
   const data = await read(`https://api.github.com/gists/${GIST}`, async (r) => JSON.parse((await r.json()).files[FILE].content))
     || await read(`https://gist.githubusercontent.com/neilroman/${GIST}/raw/${FILE}?t=${Date.now()}`, (r) => r.json());
-  return data && TUNNEL.test(data.url) ? data.url : null;
+  const addresses = [data && TUNNEL.test(data.url) && data.url, data && FIXED.test(data.backup) && data.backup];
+  for (const url of addresses.filter(Boolean)) { // the tunnel first
+    if (await read(`${url}/api/ping`, async (r) => (await r.json()).app === 'cho')) return url;
+  }
+  return null;
 }
 
 if (!/^[A-Z0-9]{6}$/.test(code)) {
